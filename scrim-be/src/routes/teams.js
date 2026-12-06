@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { Team } from "../models/Team.js";
+import { User } from "../models/User.js";
 import { requireUser } from "./auth.js";
 import { createHash, randomBytes } from "node:crypto";
 import { Invitation } from "../models/invitation.js";
@@ -7,14 +8,47 @@ import { sendInvitationEmail } from "../services/invitation-email.js";
 
 export const teamsRouter = Router();
 
+async function getProfileNames(invitations, coachIds = []) {
+  const ids = new Set(coachIds.map(String));
+  for (const invite of invitations) {
+    if (invite.usedAt && invite.usedBy) ids.add(String(invite.usedBy));
+  }
+  if (!ids.size) return new Map();
+
+  const users = await User.find({ _id: { $in: [...ids] } }).select("fullName").lean();
+  return new Map(users.map(({ _id, fullName }) => [String(_id), fullName]));
+}
+
+function getPlayers(invitations, profileNames) {
+  const players = new Map();
+  for (const invite of invitations) {
+    if (!invite.usedAt || !invite.usedBy) continue;
+
+    const id = String(invite.usedBy);
+    if (!players.has(id)) players.set(id, { id, name: profileNames.get(id) || invite.name });
+  }
+  return [...players.values()];
+}
+
 teamsRouter.use(requireUser);
 
 teamsRouter.get("/joined", async (req, res) => {
   if (req.user.role !== "player") return res.sendStatus(403);
 
   const teamIds = await Invitation.distinct("teamId", { usedBy: req.user.id });
-  const teams = await Team.find({ _id: { $in: teamIds } }).select("name school").sort({ name: 1 }).lean();
-  return res.json(teams);
+  const teams = await Team.find({ _id: { $in: teamIds } }).select("name school coachId").sort({ name: 1 }).lean();
+  const memberships = await Invitation.find({
+    teamId: { $in: teams.map((team) => team._id) },
+    usedBy: { $ne: null },
+    usedAt: { $ne: null },
+  }).select("teamId name usedBy usedAt").sort({ usedAt: -1 }).lean();
+  const profileNames = await getProfileNames(memberships, teams.map((team) => team.coachId).filter(Boolean));
+  const membershipsByTeam = Map.groupBy(memberships, ({ teamId }) => String(teamId));
+  return res.json(teams.map(({ coachId, ...team }) => ({
+    ...team,
+    coachName: profileNames.get(String(coachId)),
+    players: getPlayers(membershipsByTeam.get(String(team._id)) ?? [], profileNames),
+  })));
 });
 
 teamsRouter.post("/join", async (req, res) => {
@@ -51,12 +85,15 @@ teamsRouter.get("/", async (req, res) => {
     .sort({ createdAt: -1 })
     .lean();
   const invitations = await Invitation.find({ teamId: { $in: teams.map((team) => team._id) } })
-    .select("teamId name email expiresAt usedAt")
+    .select("teamId name email expiresAt usedAt usedBy")
     .sort({ _id: -1 })
     .lean();
+  const profileNames = await getProfileNames(invitations);
   const invitationsByTeam = Map.groupBy(invitations, (invite) => String(invite.teamId));
   res.json(teams.map((team) => ({
     ...team,
+    coachName: req.user.fullName,
+    players: getPlayers(invitationsByTeam.get(String(team._id)) ?? [], profileNames),
     invitations: (invitationsByTeam.get(String(team._id)) ?? []).map((invite) => ({
       _id: invite._id,
       name: invite.name,
@@ -106,6 +143,20 @@ teamsRouter.post("/:teamId/invitations", async (req, res) => {
   const emailStatus = await sendInvitationEmail({ id: invite.id, email, name, teamName: team.name, token });
 
   return res.status(201).json({ id: invite.id, token, expiresAt, emailStatus });
+});
+
+teamsRouter.delete("/:teamId/players/:playerId", async (req, res) => {
+  const { teamId, playerId } = req.params;
+  if (!/^[a-f\d]{24}$/i.test(teamId) || !/^[a-f\d]{24}$/i.test(playerId)) {
+    return res.sendStatus(400);
+  }
+  if (!(await Team.exists({ _id: teamId, coachId: req.user.id }))) {
+    return res.sendStatus(404);
+  }
+
+  // Keep redeemed codes used while removing the player's membership.
+  await Invitation.updateMany({ teamId, usedBy: playerId }, { $unset: { usedBy: 1 } });
+  return res.sendStatus(204);
 });
 
 teamsRouter.delete("/:teamId/invitations/:inviteId", async (req, res) => {

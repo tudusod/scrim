@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
-import { createTeam } from "@/app/account/team-actions";
+import { createTeam } from "@/app/my-team/team-actions";
 
 export function TeamForm() {
   const [state, action, pending] = useActionState(createTeam, null);

@@ -25,7 +25,7 @@ export async function createTeam(_state: { error?: string; success?: boolean } |
   if (response.status === 400) return { error: "Багийн нэр болон сургуулиа шалгана уу." };
   if (!response.ok) return { error: "Баг бүртгэж чадсангүй. Дахин оролдоно уу." };
 
-  revalidatePath("/account");
+  revalidatePath("/my-team");
   return { success: true };
 }
 
@@ -55,8 +55,30 @@ export async function joinTeam(_state: JoinTeamState, form: FormData): Promise<J
   }
   if (!response?.ok) return { error: "Багт элсэж чадсангүй. Дахин оролдоно уу." };
 
-  revalidatePath("/account");
+  revalidatePath("/my-team");
   return { success: true };
+}
+
+export async function removePlayer(_state: string | null, form: FormData): Promise<string | null> {
+  const token = (await cookies()).get(sessionCookie)?.value;
+  if (!token) redirect("/login");
+
+  const teamId = form.get("teamId");
+  const playerId = form.get("playerId");
+  const objectId = /^[a-f\d]{24}$/i;
+  if (typeof teamId !== "string" || typeof playerId !== "string" ||
+      !objectId.test(teamId) || !objectId.test(playerId)) return "Тоглогч олдсонгүй.";
+
+  const response = await fetch(`${apiBase}/teams/${teamId}/players/${playerId}`, {
+    method: "DELETE",
+    headers: { Authorization: `Bearer ${token}` },
+  }).catch(() => null);
+  if (response?.status === 401) redirect("/login");
+  if (response?.status === 403 || response?.status === 404) return "Энэ багаас тоглогч хасах боломжгүй байна.";
+  if (!response?.ok) return "Тоглогчийг хасаж чадсангүй. Дахин оролдоно уу.";
+
+  revalidatePath("/my-team");
+  return null;
 }
 
 export async function deleteInvitation(_state: string | null, form: FormData): Promise<string | null> {
@@ -77,7 +99,7 @@ export async function deleteInvitation(_state: string | null, form: FormData): P
   if (response?.status === 404) return "Урилга олдсонгүй эсвэл ашиглагдсан байна.";
   if (!response?.ok) return "Урилга устгаж чадсангүй. Дахин оролдоно уу.";
 
-  revalidatePath("/account");
+  revalidatePath("/my-team");
   return null;
 }
 
@@ -112,7 +134,7 @@ export async function inviteMember(form: FormData): Promise<InviteResult> {
     if (response.ok) {
       const result = await response.json();
       if (typeof result.id === "string" && typeof result.token === "string") {
-        revalidatePath("/account");
+        revalidatePath("/my-team");
         return { id: result.id, token: result.token, emailStatus: result.emailStatus };
       }
     }

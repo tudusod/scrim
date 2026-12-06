@@ -21,10 +21,26 @@ function readCredentials({ email, password } = {}) {
   return { email, password };
 }
 
+function readProfile({ familyName, givenName, birthMonth }) {
+  if (typeof familyName !== "string" || typeof givenName !== "string" ||
+      typeof birthMonth !== "string") return null;
+  familyName = familyName.trim();
+  givenName = givenName.trim();
+  const currentMonth = new Date().toISOString().slice(0, 7);
+  if (!familyName || familyName.length > 100 || !givenName || givenName.length > 100 ||
+      !/^[1-9]\d{3}-(0[1-9]|1[0-2])$/.test(birthMonth) || birthMonth > currentMonth) {
+    return null;
+  }
+  return { familyName, givenName, fullName: `${familyName} ${givenName}`, birthMonth };
+}
+
 authRouter.post("/sign-up", async (req, res) => {
   const data = readCredentials(req.body ?? {});
   if (!data)
     return res.status(400).json({ error: "Invalid credentials" });
+
+  const profile = readProfile(req.body ?? {});
+  if (!profile) return res.status(400).json({ error: "Invalid profile" });
 
   const { role = "player" } = req.body;
   if (role !== "player" && role !== "coach") {
@@ -36,6 +52,7 @@ authRouter.post("/sign-up", async (req, res) => {
       email: data.email,
       passwordHash: await bcrypt.hash(data.password, 12),
       role,
+      ...profile,
     });
 
     res.status(201).json({ id: user.id, email: user.email });
@@ -62,7 +79,7 @@ export async function requireUser(req, res, next) {
     return res.sendStatus(401);
   }
 
-  const user = await User.findById(session.sub).select("email role");
+  const user = await User.findById(session.sub).select("email role familyName givenName fullName +birthMonth");
   if (!user) return res.sendStatus(401);
 
   req.user = user;
@@ -70,10 +87,17 @@ export async function requireUser(req, res, next) {
 }
 
 authRouter.get("/me", requireUser, (req, res) => {
-  const { id, email, role } = req.user;
-  res.json({ id, email, role });
+  const { id, email, role, familyName, givenName, fullName, birthMonth } = req.user;
+  res.json({ id, email, role, familyName, givenName, fullName, birthMonth });
 });
 
+authRouter.patch("/me", requireUser, async (req, res) => {
+  const profile = readProfile(req.body ?? {});
+  if (!profile) return res.status(400).json({ error: "Invalid profile" });
+
+  const result = await User.updateOne({ _id: req.user.id }, { $set: profile });
+  return res.sendStatus(result.matchedCount ? 204 : 401);
+});
 authRouter.post("/login", async (req, res) => {
   const data = readCredentials(req.body ?? {});
   if (!data)

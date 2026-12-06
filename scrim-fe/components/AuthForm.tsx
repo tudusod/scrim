@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Eye, EyeOff } from "lucide-react";
 import { useActionState, useId, useState } from "react";
 import { login, register } from "@/app/auth-actions";
+import { ProfileFields } from "./ProfileFields";
 
 export function AuthForm({ signup = false, registered = false }) {
   const [state, action, pending] = useActionState(signup ? register : login, null);
@@ -20,6 +21,7 @@ export function AuthForm({ signup = false, registered = false }) {
           <p role="status" className="mt-4 text-sm text-mute">Бүртгэл амжилттай. Одоо нэвтэрнэ үү.</p>
         )}
         <form action={action} className="mt-6 grid gap-4">
+          {signup && <ProfileFields />}
           <label className="grid gap-2 text-sm font-semibold">
             И-мэйл
             <input className={inputClass} type="email" name="email" autoComplete="username" maxLength={254} required />

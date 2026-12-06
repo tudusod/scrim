@@ -1,10 +1,22 @@
 "use server";
 
 import { cookies } from "next/headers";
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { authApi, sessionCookie } from "@/lib/auth";
 
 type AuthState = { error: string } | null;
+const profileError = "Овог, нэр, төрсөн он сараа шалгана уу.";
+
+function profileFields(form: FormData) {
+  const year = form.get("birthYear");
+  const month = form.get("birthMonthNumber");
+  return {
+    familyName: form.get("familyName"),
+    givenName: form.get("givenName"),
+    birthMonth: typeof year === "string" && typeof month === "string" ? `${year}-${month}` : null,
+  };
+}
 
 async function submitCredentials(endpoint: string, form: FormData) {
   try {
@@ -14,12 +26,15 @@ async function submitCredentials(endpoint: string, form: FormData) {
       body: JSON.stringify({
         email: form.get("email"),
         password: form.get("password"),
-        ...(endpoint === "sign-up" && { role: form.get("role") ?? "player" }),
+        ...(endpoint === "sign-up" && { role: form.get("role") ?? "player", ...profileFields(form) }),
       }),
     });
     if (response.status === 409) return { error: "Энэ и-мэйл бүртгэлтэй байна." };
     if (response.status === 401) return { error: "И-мэйл эсвэл нууц үг буруу байна." };
-    if (response.status === 400) return { error: "И-мэйл болон нууц үгээ шалгана уу." };
+    if (response.status === 400) {
+      const result = await response.json().catch(() => null);
+      return { error: result?.error === "Invalid profile" ? profileError : "И-мэйл болон нууц үгээ шалгана уу." };
+    }
     if (response.ok) return await response.json() as { token?: string };
   } catch {
     return { error: "Сервертэй холбогдож чадсангүй." };
@@ -51,4 +66,25 @@ export async function login(_state: AuthState, form: FormData): Promise<AuthStat
 export async function logout() {
   (await cookies()).delete(sessionCookie);
   redirect("/login");
+}
+
+type ProfileState = { error: string } | { success: true } | null;
+
+export async function updateProfile(_state: ProfileState, form: FormData): Promise<ProfileState> {
+  const token = (await cookies()).get(sessionCookie)?.value;
+  if (!token) redirect("/login");
+
+  const response = await fetch(`${authApi}/me`, {
+    method: "PATCH",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    body: JSON.stringify(profileFields(form)),
+  }).catch(() => null);
+
+  if (response?.status === 401) redirect("/login");
+  if (response?.status === 400) return { error: profileError };
+  if (!response?.ok) return { error: "Мэдээллийг хадгалж чадсангүй. Дахин оролдоно уу." };
+
+  revalidatePath("/account");
+  revalidatePath("/my-team");
+  return { success: true };
 }

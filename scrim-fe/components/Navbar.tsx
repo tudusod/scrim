@@ -3,16 +3,18 @@ import { useState } from "react";
 import { Menu, X } from "lucide-react";
 import { Logo } from "./Logo";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 
 const LINKS = [
   { label: "Нөхөрсөг тоглолтууд", href: "/matches" },
-  { label: "Дүүргүүд", href: "/districts" },
   { label: "Багууд", href: "/teams" },
   { label: "Заал хайх", href: "/courts" },
 ];
 
 export function Navbar({ signedIn }: { signedIn: boolean }) {
   const [open, setOpen] = useState(false);
+  const pathname = usePathname();
+  const links = signedIn ? [...LINKS, { href: "/my-team", label: "Миний баг" }] : LINKS;
   const authLinks = signedIn
     ? [{ href: "/account", label: "Миний бүртгэл" }]
     : [{ href: "/login", label: "Нэвтрэх" }, { href: "/register", label: "Бүртгүүлэх" }];
@@ -22,9 +24,9 @@ export function Navbar({ signedIn }: { signedIn: boolean }) {
         <Link href="/" aria-label="Scrimmage нүүр"><Logo /></Link>
 
         <ul className="hidden items-center gap-8 lg:flex">
-          {LINKS.map((l) => (
+          {links.map((l) => (
             <li key={l.href}>
-              <a href={l.href} className="text-sm font-medium text-mute transition hover:text-white">{l.label}</a>
+              <Link href={l.href} aria-current={pathname === l.href ? "page" : undefined} className="text-sm font-medium text-mute transition hover:text-white aria-[current=page]:text-flame-soft">{l.label}</Link>
             </li>
           ))}
         </ul>
@@ -47,9 +49,9 @@ export function Navbar({ signedIn }: { signedIn: boolean }) {
       {open && (
         <div className="border-t border-line bg-court px-4 pb-5 pt-3 lg:hidden">
           <ul className="flex flex-col gap-1">
-            {LINKS.map((l) => (
+            {links.map((l) => (
               <li key={l.href}>
-                <a href={l.href} onClick={() => setOpen(false)} className="block rounded-lg px-3 py-3 font-medium text-mute hover:bg-ink hover:text-white">{l.label}</a>
+                <Link href={l.href} aria-current={pathname === l.href ? "page" : undefined} onClick={() => setOpen(false)} className="block rounded-lg px-3 py-3 font-medium text-mute hover:bg-ink hover:text-white aria-[current=page]:text-flame-soft">{l.label}</Link>
               </li>
             ))}
           </ul>

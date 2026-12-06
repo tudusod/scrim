@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useId, useRef, useState } from "react";
-import { deleteInvitation, inviteMember } from "@/app/account/team-actions";
+import { deleteInvitation, inviteMember } from "@/app/my-team/team-actions";
 
 export type TeamInvitation = {
   _id: string;
