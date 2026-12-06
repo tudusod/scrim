@@ -1,0 +1,92 @@
+import { Router } from "express";
+import bcrypt from "bcryptjs";
+import jwt from "jsonwebtoken";
+import { User } from "../models/User.js";
+
+export const authRouter = Router();
+
+function readCredentials({ email, password } = {}) {
+  if (typeof email !== "string" || typeof password !== "string")
+    return null;
+
+  email = email.trim().toLowerCase();
+
+  if (
+    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
+    email.length > 254 ||
+    password.length < 8 ||
+    Buffer.byteLength(password, "utf8") > 72
+  ) return null;
+
+  return { email, password };
+}
+
+authRouter.post("/sign-up", async (req, res) => {
+  const data = readCredentials(req.body ?? {});
+  if (!data)
+    return res.status(400).json({ error: "Invalid credentials" });
+
+  const { role = "player" } = req.body;
+  if (role !== "player" && role !== "coach") {
+    return res.status(400).json({ error: "Invalid role" });
+  }
+
+  try {
+    const user = await User.create({
+      email: data.email,
+      passwordHash: await bcrypt.hash(data.password, 12),
+      role,
+    });
+
+    res.status(201).json({ id: user.id, email: user.email });
+  } catch (error) {
+    if (error.code === 11000)
+      return res.status(409).json({ error: "Email already registered" });
+
+    throw error;
+  }
+});
+
+export async function requireUser(req, res, next) {
+  const token = req.get("authorization")?.match(/^Bearer (\S+)$/i)?.[1];
+  if (!token) return res.sendStatus(401);
+
+  let session;
+  try {
+    session = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ["HS256"] });
+  } catch {
+    return res.sendStatus(401);
+  }
+
+  if (!session || typeof session.sub !== "string" || !/^[a-f\d]{24}$/i.test(session.sub)) {
+    return res.sendStatus(401);
+  }
+
+  const user = await User.findById(session.sub).select("email role");
+  if (!user) return res.sendStatus(401);
+
+  req.user = user;
+  next();
+}
+
+authRouter.get("/me", requireUser, (req, res) => {
+  const { id, email, role } = req.user;
+  res.json({ id, email, role });
+});
+
+authRouter.post("/login", async (req, res) => {
+  const data = readCredentials(req.body ?? {});
+  if (!data)
+    return res.status(400).json({ error: "Invalid credentials" });
+
+  const user = await User.findOne({ email: data.email });
+
+  if (!user || !(await bcrypt.compare(data.password, user.passwordHash)))
+    return res.status(401).json({ error: "Invalid email or password" });
+
+  res.json({
+    token: jwt.sign({ sub: user.id }, process.env.JWT_SECRET, {
+      expiresIn: "1h",
+    }),
+  });
+});
