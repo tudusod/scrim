@@ -1,7 +1,10 @@
 export async function sendInvitationEmail({ id, email, name, teamName, token }) {
   const apiKey = process.env.RESEND_API_KEY?.trim();
   const from = process.env.INVITE_EMAIL_FROM?.trim();
-  if (!apiKey || !from) return "unconfigured";
+  if (!apiKey || !from) {
+    console.warn("Invitation email is missing RESEND_API_KEY or INVITE_EMAIL_FROM.");
+    return "unconfigured";
+  }
 
   try {
     const response = await fetch("https://api.resend.com/emails", {
@@ -24,8 +27,15 @@ export async function sendInvitationEmail({ id, email, name, teamName, token }) 
       }),
       signal: AbortSignal.timeout(8000),
     });
-    return response.ok ? "accepted" : "unconfirmed";
-  } catch {
+    if (response.ok) return "accepted";
+
+    console.warn("Resend rejected invitation email.", {
+      status: response.status,
+      usingTestSender: /@resend\.dev(?:>|$)/i.test(from),
+    });
+    return "unconfirmed";
+  } catch (error) {
+    console.warn("Invitation email request failed.", { name: error.name });
     return "unconfirmed";
   }
 }

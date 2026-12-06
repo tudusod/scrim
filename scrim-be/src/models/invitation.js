@@ -12,6 +12,7 @@ const invitationSchema = new mongoose.Schema({
     tokenHash: {type: String, required: true, unique: true},
     expiresAt: { type: Date, required: true },
     usedAt: { type: Date, default: null },
+    usedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", index: true },
 });
 
 export const Invitation = mongoose.model("Invitation", invitationSchema);

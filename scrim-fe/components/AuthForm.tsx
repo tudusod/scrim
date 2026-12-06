@@ -1,11 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState } from "react";
+import { Eye, EyeOff } from "lucide-react";
+import { useActionState, useId, useState } from "react";
 import { login, register } from "@/app/auth-actions";
 
 export function AuthForm({ signup = false, registered = false }) {
   const [state, action, pending] = useActionState(signup ? register : login, null);
+  const [passwordVisible, setPasswordVisible] = useState(false);
+  const passwordId = useId();
   const title = signup ? "Бүртгүүлэх" : "Нэвтрэх";
   const inputClass = "rounded-lg border border-line bg-court px-3 py-2.5 text-white";
 
@@ -21,20 +24,32 @@ export function AuthForm({ signup = false, registered = false }) {
             И-мэйл
             <input className={inputClass} type="email" name="email" autoComplete="username" maxLength={254} required />
           </label>
-          <label className="grid gap-2 text-sm font-semibold">
-            Нууц үг
-            <input
-              className={inputClass}
-              type="password"
-              name="password"
-              autoComplete={signup ? "new-password" : "current-password"}
-              minLength={signup ? 8 : undefined}
-              maxLength={128}
-              aria-describedby={signup ? "password-hint" : undefined}
-              required
-            />
+          <div className="grid gap-2 text-sm font-semibold">
+            <label htmlFor={passwordId}>Нууц үг</label>
+            <div className="relative">
+              <input
+                id={passwordId}
+                className={`${inputClass} w-full pr-12`}
+                type={passwordVisible ? "text" : "password"}
+                name="password"
+                autoComplete={signup ? "new-password" : "current-password"}
+                minLength={signup ? 8 : undefined}
+                maxLength={128}
+                aria-describedby={signup ? "password-hint" : undefined}
+                required
+              />
+              <button
+                type="button"
+                aria-label={passwordVisible ? "Нууц үг нуух" : "Нууц үг харуулах"}
+                aria-controls={passwordId}
+                onClick={() => setPasswordVisible((visible) => !visible)}
+                className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-lg text-mute hover:text-white focus-visible:outline-2 focus-visible:outline-flame"
+              >
+                {passwordVisible ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
+              </button>
+            </div>
             {signup && <span id="password-hint" className="font-normal text-mute">Дор хаяж 8 тэмдэгт</span>}
-          </label>
+          </div>
           {signup && (
             <label className="grid gap-2 text-sm font-semibold">
               Бүртгэлийн төрөл

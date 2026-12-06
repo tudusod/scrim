@@ -7,7 +7,40 @@ import { sendInvitationEmail } from "../services/invitation-email.js";
 
 export const teamsRouter = Router();
 
-teamsRouter.use(requireUser, (req, res, next) => {
+teamsRouter.use(requireUser);
+
+teamsRouter.get("/joined", async (req, res) => {
+  if (req.user.role !== "player") return res.sendStatus(403);
+
+  const teamIds = await Invitation.distinct("teamId", { usedBy: req.user.id });
+  const teams = await Team.find({ _id: { $in: teamIds } }).select("name school").sort({ name: 1 }).lean();
+  return res.json(teams);
+});
+
+teamsRouter.post("/join", async (req, res) => {
+  if (req.user.role !== "player") return res.sendStatus(403);
+
+  const code = typeof req.body?.code === "string" ? req.body.code.trim().toLowerCase() : "";
+  if (!/^[a-f\d]{64}$/.test(code)) return res.sendStatus(400);
+
+  const tokenHash = createHash("sha256").update(code).digest("hex");
+  const invite = await Invitation.findOne({ tokenHash, email: req.user.email })
+    .select("teamId").lean();
+  if (!invite || !(await Team.exists({ _id: invite.teamId }))) return res.sendStatus(404);
+
+  const now = new Date();
+  const accepted = await Invitation.updateOne(
+    { _id: invite._id, usedAt: null, expiresAt: { $gt: now } },
+    { $set: { usedAt: now, usedBy: req.user.id } },
+  );
+  if (!accepted.modifiedCount && !(await Invitation.exists({ _id: invite._id, usedBy: req.user.id }))) {
+    return res.sendStatus(404);
+  }
+
+  return res.sendStatus(204);
+});
+
+teamsRouter.use((req, res, next) => {
   if (req.user.role !== "coach") return res.sendStatus(403);
   next();
 });

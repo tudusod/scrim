@@ -31,6 +31,34 @@ export async function createTeam(_state: { error?: string; success?: boolean } |
 
 type InviteResult = { error: string } | { id: string; token: string; emailStatus: string };
 
+type JoinTeamState = { error: string } | { success: true } | null;
+
+export async function joinTeam(_state: JoinTeamState, form: FormData): Promise<JoinTeamState> {
+  const token = (await cookies()).get(sessionCookie)?.value;
+  if (!token) redirect("/login");
+
+  const code = form.get("code");
+  if (typeof code !== "string" || !/^[a-f\d]{64}$/i.test(code.trim())) {
+    return { error: "Урилгын кодоо шалгана уу." };
+  }
+
+  const response = await fetch(`${apiBase}/teams/join`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ code }),
+  }).catch(() => null);
+
+  if (response?.status === 401) redirect("/login");
+  if (response?.status === 403) return { error: "Тоглогчийн бүртгэлээр багт элсэх боломжтой." };
+  if (response?.status === 404) {
+    return { error: "Энэ код таны и-мэйлд тохирохгүй, хүчингүй, эсвэл хугацаа нь дууссан байна." };
+  }
+  if (!response?.ok) return { error: "Багт элсэж чадсангүй. Дахин оролдоно уу." };
+
+  revalidatePath("/account");
+  return { success: true };
+}
+
 export async function deleteInvitation(_state: string | null, form: FormData): Promise<string | null> {
   const token = (await cookies()).get(sessionCookie)?.value;
   if (!token) redirect("/login");
@@ -70,8 +98,16 @@ export async function inviteMember(form: FormData): Promise<InviteResult> {
     });
     if (response.status === 400) return { error: "Нэр, и-мэйл хаягаа шалгана уу." };
     if (response.status === 401) return { error: "Дахин нэвтэрнэ үү." };
-    if (response.status === 403 || response.status === 404) {
+    if (response.status === 403) {
       return { error: "Энэ багт гишүүн урих эрхгүй байна." };
+    }
+    if (response.status === 404) {
+      const result = await response.json().catch(() => null);
+      return {
+        error: result?.error === "Team not found"
+          ? "Баг олдсонгүй. Хуудсаа шинэчлээд дахин оролдоно уу."
+          : "Урилгын API олдсонгүй. Backend хаяг болон deployment-ээ шалгана уу.",
+      };
     }
     if (response.ok) {
       const result = await response.json();
