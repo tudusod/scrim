@@ -1,34 +1,38 @@
 import { redirect } from "next/navigation";
-import { Suspense } from "react";
 import { LogoutButton } from "@/components/LogoutButton";
+import { CardAvatar } from "@/components/CardAvatar";
 import { ProfileForm } from "@/components/ProfileForm";
 import { getCurrentUser } from "@/lib/auth";
 
-async function AccountContent() {
-  const user = await getCurrentUser();
+export default async function AccountPage() {
+  const user = await getCurrentUser(true);
   if (!user) redirect("/login");
 
+  const givenName = user.givenName ?? user.fullName;
+  const displayName = [user.familyName, givenName].filter(Boolean).join(" ");
+
   return (
-    <section className="mx-auto min-h-[65vh] w-full max-w-screen-2xl px-4 py-8 sm:px-8 sm:py-12">
-      <h1 className="font-display text-3xl font-bold sm:text-4xl">Миний бүртгэл</h1>
-      <div className="mt-6 rounded-2xl border border-line bg-ink p-5 sm:p-8">
-        <dl className="grid gap-5 sm:grid-cols-2">
-          <div className="min-w-0">
-            <dt className="text-sm text-mute">И-мэйл</dt>
-            <dd className="mt-1 break-all font-semibold">{user.email}</dd>
-          </div>
-          <div>
-            <dt className="text-sm text-mute">Бүртгэлийн төрөл</dt>
-            <dd className="mt-1 font-semibold">{user.role === "coach" ? "Дасгалжуулагч" : "Тоглогч"}</dd>
-          </div>
-        </dl>
-        <ProfileForm familyName={user.familyName} givenName={user.givenName ?? user.fullName} birthMonth={user.birthMonth} />
-        <LogoutButton />
+    <section className="neutral-card-page mx-auto min-h-[65vh] w-full max-w-5xl px-4 py-10 sm:px-8 sm:py-16">
+      <h1 className="font-display text-3xl font-bold tracking-tight sm:text-4xl">Миний бүртгэл</h1>
+
+      <div className="mt-7 rounded-3xl border border-line bg-ink sm:mt-9">
+        <div className="p-5 sm:p-8">
+          <CardAvatar image={user.avatarImage}>
+            {displayName && <h2 className="font-display text-xl font-bold [overflow-wrap:anywhere] sm:text-2xl">{displayName}</h2>}
+            <p className="text-sm text-mute [overflow-wrap:anywhere]">{user.email}</p>
+            <p className="mt-1 text-sm font-medium text-flame-soft">{user.role === "coach" ? "Дасгалжуулагч" : "Тоглогч"}</p>
+          </CardAvatar>
+          <ProfileForm
+            familyName={user.familyName}
+            givenName={givenName}
+            birthMonth={user.birthMonth}
+            player={user.role === "player" ? { jerseyNumber: user.jerseyNumber, position: user.position, heightCm: user.heightCm } : undefined}
+          />
+        </div>
+        <div className="flex justify-end rounded-b-3xl border-t border-line bg-court/30 px-5 py-3 sm:px-8">
+          <LogoutButton />
+        </div>
       </div>
     </section>
   );
-}
-
-export default function AccountPage() {
-  return <Suspense><AccountContent /></Suspense>;
 }

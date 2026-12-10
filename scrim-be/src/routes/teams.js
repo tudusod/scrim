@@ -5,49 +5,133 @@ import { requireUser } from "./auth.js";
 import { createHash, randomBytes } from "node:crypto";
 import { Invitation } from "../models/invitation.js";
 import { sendInvitationEmail } from "../services/invitation-email.js";
+import { parseCardImage, readCardImage, sendStoredCardImage } from "../services/card-image.js";
 
 export const teamsRouter = Router();
 
-async function getProfileNames(invitations, coachIds = []) {
-  const ids = new Set(coachIds.map(String));
+const directoryPageSize = 18;
+const isId = (value) => /^[a-f\d]{24}$/i.test(value);
+const playerProjection = { fullName: 1, jerseyNumber: 1, position: 1, heightCm: 1, hasPhoto: { $eq: [{ $type: "$avatarImage" }, "string"] } };
+
+teamsRouter.get("/directory", async (req, res) => {
+  const page = Number(req.query.page ?? 1);
+  const offset = (page - 1) * directoryPageSize;
+  if (!Number.isSafeInteger(page) || !Number.isSafeInteger(offset) || offset < 0) return res.sendStatus(400);
+
+  const results = await Team.aggregate([
+    { $sort: { name: 1, _id: 1 } },
+    { $skip: offset },
+    { $limit: directoryPageSize + 1 },
+    { $project: { name: 1, school: 1, hasLogo: { $eq: [{ $type: "$schoolLogo" }, "string"] } } },
+  ]);
+  res.json({ teams: results.slice(0, directoryPageSize), hasNext: results.length > directoryPageSize });
+});
+
+teamsRouter.get("/directory/:teamId/logo", async (req, res) => {
+  const { teamId } = req.params;
+  if (!/^[a-f\d]{24}$/i.test(teamId)) return res.sendStatus(404);
+
+  const team = await Team.findById(teamId).select("schoolLogo").lean();
+  return sendStoredCardImage(res, team?.schoolLogo, "public, max-age=60");
+});
+
+teamsRouter.get("/directory/:teamId", async (req, res) => {
+  if (!isId(req.params.teamId)) return res.sendStatus(404);
+  const team = await Team.findById(req.params.teamId).select("name school schoolLogo").lean();
+  if (!team) return res.sendStatus(404);
+  return res.json({ _id: team._id, name: team.name, school: team.school, hasLogo: Boolean(team.schoolLogo) });
+});
+
+async function getProfiles(invitations, coachIds = []) {
+  const ids = new Map(coachIds.map((id) => [String(id), id]));
   for (const invite of invitations) {
-    if (invite.usedAt && invite.usedBy) ids.add(String(invite.usedBy));
+    if (invite.usedAt && invite.usedBy) ids.set(String(invite.usedBy), invite.usedBy);
   }
   if (!ids.size) return new Map();
 
-  const users = await User.find({ _id: { $in: [...ids] } }).select("fullName").lean();
-  return new Map(users.map(({ _id, fullName }) => [String(_id), fullName]));
+  const users = await User.aggregate([
+    { $match: { _id: { $in: [...ids.values()] } } },
+    { $project: playerProjection },
+  ]);
+  return new Map(users.map(({ _id, ...profile }) => [String(_id), profile]));
 }
 
-function getPlayers(invitations, profileNames) {
+function getPlayers(invitations, profiles) {
   const players = new Map();
   for (const invite of invitations) {
     if (!invite.usedAt || !invite.usedBy) continue;
 
     const id = String(invite.usedBy);
-    if (!players.has(id)) players.set(id, { id, name: profileNames.get(id) || invite.name });
+    if (players.has(id)) continue;
+    const { fullName, ...details } = profiles.get(id) ?? {};
+    players.set(id, { id, name: fullName || invite.name, hasPhoto: false, ...details });
   }
   return [...players.values()];
 }
 
 teamsRouter.use(requireUser);
 
+async function requireRosterAccess(req, res, next) {
+  res.set("Cache-Control", "private, no-store");
+  const { teamId } = req.params;
+  if (!isId(teamId)) return res.sendStatus(404);
+  const access = req.user.role === "coach"
+    ? await Team.exists({ _id: teamId, coachId: req.user.id })
+    : await Invitation.exists({ teamId, usedBy: req.user.id, usedAt: { $ne: null } });
+  if (!access) return res.sendStatus(403);
+  next();
+}
+
+async function rosterMembers(teamId, playerId) {
+  const memberships = await Invitation.find({
+    teamId, usedBy: playerId ?? { $ne: null }, usedAt: { $ne: null },
+  }).select("name usedBy").sort({ usedAt: -1 }).lean();
+  const names = new Map();
+  for (const invite of memberships) {
+    if (!names.has(String(invite.usedBy))) names.set(String(invite.usedBy), invite.name);
+  }
+  const players = await User.aggregate([
+    { $match: { _id: { $in: memberships.map(({ usedBy }) => usedBy) }, role: "player" } },
+    { $project: playerProjection },
+    { $sort: { fullName: 1, _id: 1 } },
+  ]);
+  return players.map(({ fullName, ...player }) => ({ ...player, name: fullName || names.get(String(player._id)) }));
+}
+
+teamsRouter.get("/:teamId/roster", requireRosterAccess, async (req, res) => {
+  res.json(await rosterMembers(req.params.teamId));
+});
+
+teamsRouter.get("/:teamId/roster/:playerId", requireRosterAccess, async (req, res) => {
+  const { teamId, playerId } = req.params;
+  if (!isId(playerId)) return res.sendStatus(404);
+  const [player] = await rosterMembers(teamId, playerId);
+  return player ? res.json({ ...player, canManage: req.user.role === "coach" }) : res.sendStatus(404);
+});
+
+teamsRouter.get("/:teamId/roster/:playerId/photo", requireRosterAccess, async (req, res) => {
+  const { teamId, playerId } = req.params;
+  if (!isId(playerId) || !await Invitation.exists({ teamId, usedBy: playerId, usedAt: { $ne: null } })) return res.sendStatus(404);
+  const player = await User.findOne({ _id: playerId, role: "player" }).select("avatarImage").lean();
+  return sendStoredCardImage(res, player?.avatarImage, "private, no-store");
+});
+
 teamsRouter.get("/joined", async (req, res) => {
   if (req.user.role !== "player") return res.sendStatus(403);
 
   const teamIds = await Invitation.distinct("teamId", { usedBy: req.user.id });
-  const teams = await Team.find({ _id: { $in: teamIds } }).select("name school coachId").sort({ name: 1 }).lean();
+  const teams = await Team.find({ _id: { $in: teamIds } }).select("name school coachId +schoolLogo").sort({ name: 1 }).lean();
   const memberships = await Invitation.find({
     teamId: { $in: teams.map((team) => team._id) },
     usedBy: { $ne: null },
     usedAt: { $ne: null },
   }).select("teamId name usedBy usedAt").sort({ usedAt: -1 }).lean();
-  const profileNames = await getProfileNames(memberships, teams.map((team) => team.coachId).filter(Boolean));
+  const profiles = await getProfiles(memberships, teams.map((team) => team.coachId).filter(Boolean));
   const membershipsByTeam = Map.groupBy(memberships, ({ teamId }) => String(teamId));
   return res.json(teams.map(({ coachId, ...team }) => ({
     ...team,
-    coachName: profileNames.get(String(coachId)),
-    players: getPlayers(membershipsByTeam.get(String(team._id)) ?? [], profileNames),
+    coachName: profiles.get(String(coachId))?.fullName,
+    players: getPlayers(membershipsByTeam.get(String(team._id)) ?? [], profiles),
   })));
 });
 
@@ -81,19 +165,19 @@ teamsRouter.use((req, res, next) => {
 
 teamsRouter.get("/", async (req, res) => {
   const teams = await Team.find({ coachId: req.user.id })
-    .select("name school")
+    .select("name school +schoolLogo")
     .sort({ createdAt: -1 })
     .lean();
   const invitations = await Invitation.find({ teamId: { $in: teams.map((team) => team._id) } })
     .select("teamId name email expiresAt usedAt usedBy")
     .sort({ _id: -1 })
     .lean();
-  const profileNames = await getProfileNames(invitations);
+  const profiles = await getProfiles(invitations);
   const invitationsByTeam = Map.groupBy(invitations, (invite) => String(invite.teamId));
   res.json(teams.map((team) => ({
     ...team,
     coachName: req.user.fullName,
-    players: getPlayers(invitationsByTeam.get(String(team._id)) ?? [], profileNames),
+    players: getPlayers(invitationsByTeam.get(String(team._id)) ?? [], profiles),
     invitations: (invitationsByTeam.get(String(team._id)) ?? []).map((invite) => ({
       _id: invite._id,
       name: invite.name,
@@ -101,6 +185,17 @@ teamsRouter.get("/", async (req, res) => {
       status: invite.usedAt ? "used" : new Date(invite.expiresAt) <= new Date() ? "expired" : "pending",
     })),
   })));
+});
+
+teamsRouter.put("/:teamId/school-logo", parseCardImage, async (req, res) => {
+  const { teamId } = req.params;
+  if (!/^[a-f\d]{24}$/i.test(teamId)) return res.sendStatus(404);
+
+  const schoolLogo = readCardImage(req);
+  if (!schoolLogo) return res.sendStatus(400);
+
+  const result = await Team.updateOne({ _id: teamId, coachId: req.user.id }, { $set: { schoolLogo } });
+  return res.sendStatus(result.matchedCount ? 204 : 404);
 });
 
 teamsRouter.post("/", async (req, res) => {

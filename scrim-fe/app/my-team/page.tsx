@@ -1,58 +1,68 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { UsersRound } from "lucide-react";
+import { GraduationCap, MailPlus, School, UsersRound } from "lucide-react";
+import { CardAvatar } from "@/components/CardAvatar";
 import { InviteForm, type TeamInvitation } from "@/components/InviteForm";
 import { JoinTeamForm } from "@/components/JoinTeamForm";
-import { RemovePlayerButton } from "@/components/RemovePlayerButton";
+import { MatchActivity } from "@/components/MatchActivity";
+import { PlayerCards } from "@/components/PlayerCards";
 import { TeamForm } from "@/components/TeamForm";
 import { apiBase, getCurrentUser, sessionCookie } from "@/lib/auth";
+import type { RosterPlayer } from "@/lib/teams";
 
-type Player = { id: string; name?: string };
-type Team = { _id: string; name: string; school: string; coachName?: string; players?: Player[]; invitations?: TeamInvitation[] };
+type Player = Omit<RosterPlayer, "_id"> & { id: string };
+type Team = { _id: string; name: string; school: string; schoolLogo?: string; coachName?: string; players?: Player[]; invitations?: TeamInvitation[] };
 
 function TeamRoster({ team, isCoach }: { team: Team; isCoach: boolean }) {
   const players = team.players ?? [];
+  const invitations = (team.invitations ?? []).filter((invite) => invite.status !== "used");
 
   return (
-    <article className="min-w-0 overflow-hidden rounded-2xl border border-line bg-ink">
-      <header className="border-b border-line px-5 py-5 sm:px-7">
-        <h2 className="break-words font-display text-xl font-bold sm:text-2xl">{team.name}</h2>
-        <p className="mt-1 break-words text-sm text-mute">{team.school}</p>
-        {team.coachName && <p className="mt-2 break-words text-sm text-mute">Дасгалжуулагч — <span className="font-semibold text-white">{team.coachName}</span></p>}
+    <article className="grid min-w-0 gap-4">
+      <header className="rounded-3xl border border-line bg-ink p-5 sm:p-8">
+        <CardAvatar image={team.schoolLogo} teamId={team._id} editable={isCoach}>
+            <h2 className="font-display text-xl font-bold [overflow-wrap:anywhere] sm:text-3xl">{team.name}</h2>
+            <div className="mt-3 flex flex-wrap gap-x-6 gap-y-2 text-sm text-mute">
+              <p className="flex min-w-0 items-start gap-2">
+                <School size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
+                <span className="[overflow-wrap:anywhere]">{team.school}</span>
+              </p>
+              {team.coachName && (
+                <p className="flex min-w-0 items-start gap-2">
+                  <GraduationCap size={17} className="mt-0.5 shrink-0" aria-hidden="true" />
+                  <span className="[overflow-wrap:anywhere]">Дасгалжуулагч{" — "}<span className="font-semibold text-white">{team.coachName}</span></span>
+                </p>
+              )}
+            </div>
+        </CardAvatar>
       </header>
-      <div className={isCoach ? "grid divide-y divide-line xl:grid-cols-[minmax(0,1fr)_minmax(20rem,26rem)] xl:divide-x xl:divide-y-0" : ""}>
-        <section className="min-w-0 p-5 sm:p-7">
+        <section id={`roster-${team._id}`} className="min-w-0 scroll-mt-24 rounded-3xl border border-line bg-ink p-5 sm:p-7">
           <h3 className="flex items-center gap-2 font-display text-lg font-bold">
             <UsersRound size={20} className="text-flame-soft" aria-hidden="true" />
             Тоглогчид
-            <span className="text-sm text-mute">({players.length})</span>
+            <span className="rounded-full bg-white/5 px-2.5 py-0.5 font-sans text-xs font-semibold text-mute">{players.length}</span>
           </h3>
           {players.length ? (
-            <ul className="mt-4 divide-y divide-line rounded-lg border border-line bg-court">
-              {players.map((player) => (
-                <li key={player.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
-                  <span className="min-w-0 break-words font-semibold">{player.name || "Нэр оруулаагүй"}</span>
-                  {isCoach && <RemovePlayerButton teamId={team._id} playerId={player.id} name={player.name} />}
-                </li>
-              ))}
-            </ul>
+            <PlayerCards players={players.map(({ id, ...player }) => ({ ...player, _id: id }))} teamId={team._id} fromMyTeam />
           ) : (
-            <p className="mt-3 text-sm text-mute">Одоогоор тоглогч элсээгүй байна.</p>
+            <p className="mt-5 rounded-2xl border border-dashed border-line px-4 py-5 text-sm text-mute">Одоогоор тоглогч элсээгүй байна.</p>
           )}
         </section>
         {isCoach && (
-          <section className="min-w-0 p-5 sm:p-7">
-            <h3 className="font-display text-lg font-bold">Багийн урилга</h3>
-            <InviteForm teamId={team._id} invitations={(team.invitations ?? []).filter((invite) => invite.status !== "used")} />
+          <section className="min-w-0 rounded-3xl border border-line bg-ink p-5 sm:p-7">
+            <h3 className="flex items-center gap-2 font-display text-lg font-bold">
+              <MailPlus size={20} className="text-flame-soft" aria-hidden="true" />
+              Багийн урилга
+            </h3>
+            <InviteForm teamId={team._id} invitations={invitations} />
           </section>
         )}
-      </div>
     </article>
   );
 }
 
-async function MyTeamContent() {
+export default async function MyTeamPage() {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
 
@@ -61,19 +71,20 @@ async function MyTeamContent() {
   const response = await fetch(`${apiBase}/teams${isCoach ? "" : "/joined"}`, {
     headers: { Authorization: `Bearer ${token}` },
     cache: "no-store",
+    signal: AbortSignal.timeout(8000),
   }).catch(() => null);
   const teams: Team[] = response?.ok ? await response.json() : [];
   const canShowJoinForm = response?.ok && !isCoach && teams.length === 0;
 
   return (
-    <section className="mx-auto min-h-[75vh] w-full max-w-screen-2xl px-4 py-8 sm:px-8 sm:py-12">
-      <h1 className="font-display text-3xl font-bold sm:text-4xl">Миний баг</h1>
-      <div className={`mt-6 grid items-start gap-6 ${canShowJoinForm ? "lg:grid-cols-[minmax(0,1fr)_22rem]" : ""}`}>
+    <section className="neutral-card-page mx-auto min-h-[65vh] w-full max-w-5xl px-4 py-10 sm:px-8 sm:py-16">
+      <h1 className="font-display text-3xl font-bold tracking-tight sm:text-4xl">Миний баг</h1>
+      <div className={`mt-7 grid items-start gap-6 sm:mt-9 ${canShowJoinForm ? "md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]" : ""}`}>
         <div className="grid min-w-0 gap-6">
           {!response?.ok && <p role="status" className="rounded-xl border border-line bg-ink p-5 text-mute">Багуудыг ачаалж чадсангүй.</p>}
           {teams.map((team) => <TeamRoster key={team._id} team={team} isCoach={isCoach} />)}
           {response?.ok && teams.length === 0 && (
-            <section className="rounded-2xl border border-line bg-ink p-5 sm:p-7">
+            <section className="rounded-3xl border border-line bg-ink p-5 sm:p-7">
               {isCoach ? (
                 <>
                   <h2 className="font-display text-xl font-bold">Баг бүртгүүлэх</h2>
@@ -86,16 +97,17 @@ async function MyTeamContent() {
           )}
         </div>
         {canShowJoinForm && (
-          <aside className="rounded-2xl border border-line bg-ink p-5 sm:p-7">
+          <aside className="rounded-3xl border border-line bg-ink p-5 sm:p-7">
             <h2 className="font-display text-xl font-bold">Багт элсэх</h2>
             <JoinTeamForm />
           </aside>
         )}
       </div>
+      {isCoach && (
+        <Suspense fallback={<p className="mt-9 text-sm text-mute" role="status">Тоглолтын хүсэлтүүдийг ачаалж байна…</p>}>
+          <MatchActivity />
+        </Suspense>
+      )}
     </section>
   );
-}
-
-export default function MyTeamPage() {
-  return <Suspense><MyTeamContent /></Suspense>;
 }

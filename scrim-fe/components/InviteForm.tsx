@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useId, useRef, useState } from "react";
+import { ChevronDown, UserPlus } from "lucide-react";
 import { deleteInvitation, inviteMember } from "@/app/my-team/team-actions";
 
 export type TeamInvitation = {
@@ -63,9 +64,11 @@ export function InviteForm({ teamId, invitations }: { teamId: string; invitation
 
   return (
     <>
-    <details className="mt-3">
-      <summary className="w-fit cursor-pointer rounded-lg border border-line px-3 py-2 text-sm font-semibold hover:border-flame">
+    <details className="group mt-5">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-xl bg-flame px-4 py-2.5 text-sm font-bold text-court transition-colors hover:bg-flame-soft [&::-webkit-details-marker]:hidden">
+        <UserPlus size={17} aria-hidden="true" />
         Гишүүн урих
+        <ChevronDown size={16} className="ms-auto transition-transform group-open:rotate-180" aria-hidden="true" />
       </summary>
       <form action={action} className="mt-3 grid gap-3">
         <input type="hidden" name="teamId" value={teamId} />
@@ -78,7 +81,7 @@ export function InviteForm({ teamId, invitations }: { teamId: string; invitation
           <input type="email" name="email" className={inputClass} maxLength={254} required />
         </label>
         {error && <p role="alert" className="text-sm text-flame-soft">{error}</p>}
-        <button disabled={pending} className="w-fit rounded-lg bg-flame px-3 py-2 text-sm font-bold text-court disabled:opacity-60">
+        <button disabled={pending} className="min-h-11 w-fit rounded-xl border border-flame/40 px-4 py-2 text-sm font-bold text-flame-soft transition-colors enabled:hover:bg-flame/10 disabled:opacity-60">
           {pending ? "Үүсгэж байна…" : "Урилга үүсгэх"}
         </button>
       </form>

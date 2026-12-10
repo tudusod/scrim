@@ -77,14 +77,23 @@ export async function updateProfile(_state: ProfileState, form: FormData): Promi
   const response = await fetch(`${authApi}/me`, {
     method: "PATCH",
     headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-    body: JSON.stringify(profileFields(form)),
+    body: JSON.stringify({
+      ...profileFields(form),
+      ...Object.fromEntries(["jerseyNumber", "position", "heightCm"].filter((field) => form.has(field)).map((field) => [field, form.get(field)])),
+    }),
   }).catch(() => null);
 
   if (response?.status === 401) redirect("/login");
-  if (response?.status === 400) return { error: profileError };
+  if (response?.status === 400) {
+    const body = await response.json().catch(() => null);
+    return { error: body?.error === "Invalid player details" ? "Өмсгөлийн дугаар, байрлал, өндрөө шалгана уу." : profileError };
+  }
   if (!response?.ok) return { error: "Мэдээллийг хадгалж чадсангүй. Дахин оролдоно уу." };
 
   revalidatePath("/account");
   revalidatePath("/my-team");
+  revalidatePath("/teams/[teamId]", "page");
+  revalidatePath("/teams/[teamId]/players/[playerId]", "page");
+  revalidatePath("/my-team/[teamId]/players/[playerId]", "page");
   return { success: true };
 }

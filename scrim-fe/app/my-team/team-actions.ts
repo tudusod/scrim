@@ -78,7 +78,10 @@ export async function removePlayer(_state: string | null, form: FormData): Promi
   if (!response?.ok) return "Тоглогчийг хасаж чадсангүй. Дахин оролдоно уу.";
 
   revalidatePath("/my-team");
-  return null;
+  revalidatePath(`/teams/${teamId}`);
+  revalidatePath(`/teams/${teamId}/players/${playerId}`);
+  revalidatePath(`/my-team/${teamId}/players/${playerId}`);
+  redirect(form.get("fromMyTeam") === "1" ? `/my-team#roster-${teamId}` : `/teams/${teamId}`);
 }
 
 export async function deleteInvitation(_state: string | null, form: FormData): Promise<string | null> {

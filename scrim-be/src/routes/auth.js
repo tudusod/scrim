@@ -1,7 +1,9 @@
 import { Router } from "express";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
-import { User } from "../models/User.js";
+import { playerPositions, User } from "../models/User.js";
+
+import { parseCardImage, readCardImage } from "../services/card-image.js";
 
 export const authRouter = Router();
 
@@ -79,23 +81,45 @@ export async function requireUser(req, res, next) {
     return res.sendStatus(401);
   }
 
-  const user = await User.findById(session.sub).select("email role familyName givenName fullName +birthMonth");
+  const user = await User.findById(session.sub).select("email role familyName givenName fullName jerseyNumber position heightCm +birthMonth");
   if (!user) return res.sendStatus(401);
 
   req.user = user;
   next();
 }
 
-authRouter.get("/me", requireUser, (req, res) => {
-  const { id, email, role, familyName, givenName, fullName, birthMonth } = req.user;
-  res.json({ id, email, role, familyName, givenName, fullName, birthMonth });
+authRouter.get("/me", requireUser, async (req, res) => {
+  const { id, email, role, familyName, givenName, fullName, birthMonth, jerseyNumber, position, heightCm } = req.user;
+  const profile = req.query.avatar === "1" ? await User.findById(id).select("avatarImage").lean() : null;
+  res.json({ id, email, role, familyName, givenName, fullName, birthMonth, jerseyNumber, position, heightCm, avatarImage: profile?.avatarImage });
+});
+
+authRouter.put("/me/avatar", requireUser, parseCardImage, async (req, res) => {
+  const avatarImage = readCardImage(req);
+  if (!avatarImage) return res.sendStatus(400);
+
+  const result = await User.updateOne({ _id: req.user.id }, { $set: { avatarImage } });
+  return res.sendStatus(result.matchedCount ? 204 : 404);
 });
 
 authRouter.patch("/me", requireUser, async (req, res) => {
   const profile = readProfile(req.body ?? {});
   if (!profile) return res.status(400).json({ error: "Invalid profile" });
 
-  const result = await User.updateOne({ _id: req.user.id }, { $set: profile });
+  const unset = {};
+  if (req.user.role === "player") {
+    const { jerseyNumber, position, heightCm } = req.body;
+    if ((jerseyNumber !== undefined && jerseyNumber !== "" && (typeof jerseyNumber !== "string" || !/^\d{1,2}$/.test(jerseyNumber))) ||
+        (position !== undefined && position !== "" && !playerPositions.includes(position)) ||
+        (heightCm !== undefined && heightCm !== "" && (typeof heightCm !== "string" || !/^\d{3}$/.test(heightCm) || Number(heightCm) < 100 || Number(heightCm) > 250))) {
+      return res.status(400).json({ error: "Invalid player details" });
+    }
+    for (const [field, value] of Object.entries({ jerseyNumber, position, heightCm })) {
+      if (value === "") unset[field] = "";
+      else if (value !== undefined) profile[field] = field === "heightCm" ? Number(value) : value;
+    }
+  }
+  const result = await User.updateOne({ _id: req.user.id }, { $set: profile, $unset: unset }, { runValidators: true });
   return res.sendStatus(result.matchedCount ? 204 : 401);
 });
 authRouter.post("/login", async (req, res) => {

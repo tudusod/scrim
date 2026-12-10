@@ -2,6 +2,7 @@
 
 import { useId, useRef } from "react";
 import { useFormStatus } from "react-dom";
+import { LogOut } from "lucide-react";
 import { logout } from "@/app/auth-actions";
 
 function LogoutActions({ onCancel }: { onCancel: () => void }) {
@@ -23,8 +24,9 @@ export function LogoutButton() {
   const titleId = useId();
 
   return (
-    <div className="mt-6">
-      <button type="button" onClick={() => dialog.current?.showModal()} className="rounded-lg border border-line px-4 py-2 text-sm font-semibold hover:border-flame hover:text-flame-soft">
+    <>
+      <button type="button" onClick={() => dialog.current?.showModal()} className="inline-flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-semibold text-mute transition-colors hover:bg-white/5 hover:text-white">
+        <LogOut size={17} aria-hidden="true" />
         Гарах
       </button>
       <dialog ref={dialog} aria-labelledby={titleId} className="fixed inset-0 m-auto w-[calc(100%-2rem)] max-w-sm rounded-2xl border border-line bg-ink p-6 text-white backdrop:bg-black/70">
@@ -33,6 +35,6 @@ export function LogoutButton() {
           <LogoutActions onCancel={() => dialog.current?.close()} />
         </form>
       </dialog>
-    </div>
+    </>
   );
 }

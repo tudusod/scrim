@@ -1,6 +1,11 @@
+import Link from "next/link";
+import { ArrowRight } from "lucide-react";
+import { Suspense } from "react";
+import { getCurrentUser } from "@/lib/auth";
+
 function CourtLines() {
   return (
-    <svg viewBox="0 0 500 470" aria-hidden className="pointer-events-none absolute -right-24 top-6 h-[34rem] w-auto text-flame opacity-40 [filter:drop-shadow(0_0_6px_#ff5722)] lg:right-0 lg:opacity-60">
+    <svg viewBox="0 0 500 470" aria-hidden className="pointer-events-none absolute -right-44 -bottom-28 h-[30rem] w-auto -rotate-12 text-flame opacity-15 md:-right-16 md:-bottom-24 md:opacity-30 lg:h-[38rem]">
       <g fill="none" stroke="currentColor" strokeWidth="2.5">
         <rect className="court-line" x="10" y="10" width="480" height="450" />
         <rect className="court-line" x="170" y="10" width="160" height="190" />
@@ -17,18 +22,34 @@ function CourtLines() {
 
 export function Hero() {
   return (
-    <section className="relative overflow-hidden border-b border-line">
-      <div className="absolute inset-0 bg-[radial-gradient(60%_50%_at_80%_0%,rgba(255,87,34,0.22),transparent),radial-gradient(40%_40%_at_0%_100%,rgba(255,87,34,0.10),transparent)]" />
-      <CourtLines />
-
-      <div className="relative mx-auto max-w-7xl px-4 pb-24 pt-16 sm:px-6 sm:pt-24">
-        <h1 className="max-w-3xl font-display text-3xl font-extrabold leading-[1.2] sm:text-5xl">
-          Сургуулийнхаа багт тохирох өрсөлдөгчийг 1 минутад ол.
-        </h1>
-        <p className="mt-6 max-w-xl text-base leading-relaxed text-mute sm:text-lg">
-          Монголын анхны сургууль хоорондын нөхөрсөг тоглолт (Scrimmage) болон заал хуваалцах нэгдсэн платформ.
-        </p>
+    <section className="mx-auto flex min-h-[65vh] max-w-7xl items-center px-4 py-8 sm:px-6 sm:py-12">
+      <div className="relative isolate w-full overflow-hidden rounded-3xl border border-line bg-ink bg-[radial-gradient(ellipse_at_bottom_right,rgba(255,87,34,0.14),transparent_65%)]">
+        <CourtLines />
+        <div className="relative px-6 py-14 sm:px-10 sm:py-20 lg:px-16 lg:py-24">
+          <h1 className="max-w-[15ch] font-display text-4xl font-extrabold leading-[1.1] tracking-tight sm:text-5xl lg:text-6xl">
+            Багтаа өрсөлдөгч ол
+          </h1>
+          <p className="mt-5 max-w-md text-base leading-relaxed text-mute sm:text-lg">
+            Сургууль хоорондын нөхөрсөг сагсан бөмбөгийн тоглолтын заруудыг нэг дороос үзээрэй.
+          </p>
+          <div className="mt-7 flex flex-wrap items-center gap-3">
+            <Link href="/matches" className="inline-flex min-h-12 items-center justify-center gap-3 rounded-xl bg-flame px-5 py-3 text-sm font-bold text-court transition-colors hover:bg-flame-soft">
+              Тоглолтууд үзэх
+              <ArrowRight size={18} aria-hidden="true" />
+            </Link>
+            <Suspense><PostMatchLink /></Suspense>
+          </div>
+        </div>
       </div>
     </section>
+  );
+}
+
+async function PostMatchLink() {
+  if ((await getCurrentUser())?.role !== "coach") return null;
+  return (
+    <Link href="/matches?new=1#post-match" className="inline-flex min-h-12 items-center rounded-xl border border-line bg-court px-5 py-3 text-sm font-bold transition-colors hover:bg-white/5">
+      Зар тавих
+    </Link>
   );
 }
