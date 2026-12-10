@@ -12,12 +12,12 @@ const LINKS = [
   { label: "Заал хайх", href: "/courts" },
 ];
 
-export function Navbar({ signedIn }: { signedIn: boolean }) {
+export function Navbar({ signedIn }: { signedIn?: boolean }) {
   const [open, setOpen] = useState(false);
   const menuId = useId();
   const pathname = usePathname();
   const links = signedIn ? [...LINKS, { href: "/my-team", label: "Миний баг" }] : LINKS;
-  const authLinks = signedIn
+  const authLinks = signedIn === undefined ? [] : signedIn
     ? [{ href: "/account", label: "Миний бүртгэл" }]
     : [{ href: "/login", label: "Нэвтрэх" }, { href: "/register", label: "Бүртгүүлэх" }];
   return (
@@ -52,6 +52,7 @@ export function Navbar({ signedIn }: { signedIn: boolean }) {
             })}
           </ul>
           <div className="flex gap-2 lg:justify-self-end">
+            {signedIn === undefined && <div aria-hidden="true" className="h-11 w-32 rounded-xl border border-line bg-ink/60 motion-safe:animate-pulse" />}
             {authLinks.map(({ href, label }) => (
               <Link key={href} href={href} aria-current={pathname === href ? "page" : undefined} onNavigate={() => setOpen(false)} className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-line bg-ink px-3 text-sm font-semibold text-white transition-colors hover:bg-white/10 aria-[current=page]:border-flame/35 aria-[current=page]:text-flame-soft lg:flex-none">
                 {href === "/account" && <UserRound size={16} aria-hidden="true" />}

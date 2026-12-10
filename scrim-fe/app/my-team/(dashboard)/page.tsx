@@ -77,8 +77,7 @@ export default async function MyTeamPage() {
   const canShowJoinForm = response?.ok && !isCoach && teams.length === 0;
 
   return (
-    <section className="neutral-card-page mx-auto min-h-[65vh] w-full max-w-5xl px-4 py-10 sm:px-8 sm:py-16">
-      <h1 className="font-display text-3xl font-bold tracking-tight sm:text-4xl">Миний баг</h1>
+    <>
       <div className={`mt-7 grid items-start gap-6 sm:mt-9 ${canShowJoinForm ? "md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]" : ""}`}>
         <div className="grid min-w-0 gap-6">
           {!response?.ok && <p role="status" className="rounded-xl border border-line bg-ink p-5 text-mute">Багуудыг ачаалж чадсангүй.</p>}
@@ -104,10 +103,19 @@ export default async function MyTeamPage() {
         )}
       </div>
       {isCoach && (
-        <Suspense fallback={<p className="mt-9 text-sm text-mute" role="status">Тоглолтын хүсэлтүүдийг ачаалж байна…</p>}>
+        <Suspense fallback={
+          <section id="match-activity" className="mt-9 scroll-mt-24" aria-labelledby="match-activity-heading">
+            <h2 id="match-activity-heading" className="font-display text-2xl font-bold">Тоглолтын хүсэлтүүд</h2>
+            <div role="status" className="mt-4 grid gap-4 md:grid-cols-2">
+              <span className="sr-only">Тоглолтын хүсэлтүүдийг ачаалж байна…</span>
+              <div aria-hidden="true" className="h-24 rounded-2xl border border-line bg-ink motion-safe:animate-pulse" />
+              <div aria-hidden="true" className="h-24 rounded-2xl border border-line bg-ink motion-safe:animate-pulse" />
+            </div>
+          </section>
+        }>
           <MatchActivity />
         </Suspense>
       )}
-    </section>
+    </>
   );
 }

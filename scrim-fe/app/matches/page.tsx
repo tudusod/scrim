@@ -59,13 +59,17 @@ function OpenMatch({ post, activity }: { post: MatchPost; activity: MatchActivit
 }
 
 export default async function MatchesPage({ searchParams }: { searchParams: Promise<{ new?: string }> }) {
-  const [user, posts, query] = await Promise.all([getCurrentUser(), getMatches(), searchParams]);
+  const currentUser = getCurrentUser();
+  const [user, posts, activity, query] = await Promise.all([
+    currentUser,
+    getMatches(),
+    currentUser.then((user) => user?.role === "coach" ? getMatches(true) : null),
+    searchParams,
+  ]);
   const isCoach = user?.role === "coach";
-  const activity = isCoach ? await getMatches(true) : null;
 
   return (
-    <section className="mx-auto min-h-[65vh] max-w-6xl px-4 py-10 sm:px-8 sm:py-16">
-      <h1 className="font-display text-3xl font-bold tracking-tight sm:text-4xl">Нөхөрсөг тоглолтууд</h1>
+    <>
       {isCoach && (
         <div className="mt-6">
           {activity?.teams.length ? (
@@ -101,6 +105,6 @@ export default async function MatchesPage({ searchParams }: { searchParams: Prom
         {!posts && <p role="status" className="rounded-2xl border border-line bg-ink p-5 text-mute md:col-span-2">Заруудыг ачаалж чадсангүй.</p>}
         {posts?.length === 0 && <p className="rounded-2xl border border-line bg-ink p-5 text-mute md:col-span-2">Одоогоор нээлттэй зар алга.</p>}
       </div>
-    </section>
+    </>
   );
 }

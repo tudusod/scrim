@@ -6,6 +6,28 @@ import { PlayerPortrait } from "@/components/PlayerPortrait";
 import { RemovePlayerButton } from "@/components/RemovePlayerButton";
 import { fetchTeamResource, validTeamId, type DirectoryTeam, type RosterPlayer } from "@/lib/teams";
 
+const profileFrame = "mx-auto min-h-[65vh] max-w-3xl px-4 py-10 sm:px-8 sm:py-14";
+const profileCard = "mt-5 grid gap-5 rounded-3xl border border-line bg-ink p-5 sm:grid-cols-[auto_minmax(0,1fr)] sm:items-center sm:gap-7 sm:p-7";
+
+export function PlayerProfileLoading() {
+  return (
+    <section role="status" className={profileFrame}>
+      <span className="sr-only">Тоглогчийн мэдээллийг ачаалж байна…</span>
+      <div aria-hidden="true" className="motion-safe:animate-pulse">
+        <div className="h-5 w-28 rounded bg-white/5" />
+        <div className={profileCard}>
+          <div className="size-28 rounded-2xl bg-white/5 sm:size-36" />
+          <div className="grid gap-3">
+            <div className="h-6 w-44 max-w-full rounded bg-white/10" />
+            <div className="h-4 w-28 rounded bg-white/5" />
+            <div className="h-11 w-48 max-w-full rounded-xl bg-white/5" />
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 export async function PlayerProfile({ teamId, playerId, fromMyTeam = false }: { teamId: string; playerId: string; fromMyTeam?: boolean }) {
   if (!validTeamId(teamId) || !validTeamId(playerId)) notFound();
 
@@ -24,13 +46,13 @@ export async function PlayerProfile({ teamId, playerId, fromMyTeam = false }: { 
   ].filter(([, value]) => value);
 
   return (
-    <section className="mx-auto min-h-[65vh] max-w-3xl px-4 py-10 sm:px-8 sm:py-14">
+    <section className={profileFrame}>
       <Link href={fromMyTeam ? `/my-team#roster-${teamId}` : `/teams/${teamId}`} className="inline-flex items-center gap-2 rounded-lg text-sm font-semibold text-mute hover:text-white">
         <ArrowLeft size={16} aria-hidden="true" /> {fromMyTeam ? "Миний баг" : "Багийн бүрэлдэхүүн"}
       </Link>
       {player && team ? (
         <>
-          <article className="mt-5 grid gap-5 rounded-3xl border border-line bg-ink p-5 sm:grid-cols-[auto_minmax(0,1fr)] sm:items-center sm:gap-7 sm:p-7">
+          <article className={profileCard}>
             <div className="relative isolate aspect-square w-28 overflow-hidden rounded-2xl border border-line sm:w-36">
               <PlayerPortrait player={player} teamId={teamId} sizes="144px" />
             </div>

@@ -29,7 +29,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="mn" className={`${display.variable} ${body.variable}`}>
       <body className="antialiased">
-        <Suspense fallback={<Navbar signedIn={false} />}>
+        <Suspense fallback={<Navbar />}>
           <SessionNavbar />
         </Suspense>
         <main>{children}</main>
