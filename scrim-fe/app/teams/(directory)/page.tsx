@@ -25,8 +25,7 @@ export default async function TeamsPage({ searchParams }: { searchParams: Promis
   const directory = await getDirectory(page);
 
   return (
-    <section className="mx-auto min-h-[65vh] max-w-6xl px-4 py-10 sm:px-8 sm:py-16">
-      <h1 className="font-display text-3xl font-bold tracking-tight sm:text-4xl">Багууд</h1>
+    <>
       {!directory ? (
         <p role="status" className="mt-7 rounded-2xl border border-line bg-ink p-5 text-mute">Багуудыг ачаалж чадсангүй.</p>
       ) : directory.teams.length ? (
@@ -61,6 +60,6 @@ export default async function TeamsPage({ searchParams }: { searchParams: Promis
           {directory.hasNext && <Link href={`/teams?page=${page + 1}`} className={`${pagerLink} ms-auto`}>Дараах<ArrowRight size={16} aria-hidden="true" /></Link>}
         </nav>
       )}
-    </section>
+    </>
   );
 }
