@@ -9,7 +9,6 @@ const LINKS = [
     { label: "Нүүр", href: "/" },
     { label: "Нөхөрсөг тоглолтууд", href: "/matches" },
     { label: "Багууд", href: "/teams" },
-    { label: "Заал хайх", href: "/courts" },
 ];
 
 export function Navbar({ signedIn }: { signedIn?: boolean }) {
