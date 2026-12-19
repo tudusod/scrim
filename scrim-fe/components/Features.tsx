@@ -13,7 +13,7 @@ export function Features() {
       <div className="mt-12 grid gap-10 md:grid-cols-3">
         {FEATURES.map(({ icon: Icon, title, text }) => (
           <div key={title}>
-            <span className="grid h-14 w-14 place-items-center rounded-2xl border border-flame/40 bg-flame/10 text-flame shadow-[0_0_30px_-8px_#ff5722]"><Icon size={26} /></span>
+            <span className="grid h-14 w-14 place-items-center rounded-2xl border border-flame/40 bg-flame/10 text-flame shadow-[0_0_30px_-8px_#ff5321]"><Icon size={26} /></span>
             <h3 className="mt-5 text-lg font-bold">{title}</h3>
             <p className="mt-2 max-w-sm leading-relaxed text-mute">{text}</p>
           </div>

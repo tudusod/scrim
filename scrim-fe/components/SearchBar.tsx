@@ -24,7 +24,7 @@ export function SearchBar({ districts }: { districts: District[] }) {
       <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
         <form
           onSubmit={onSubmit}
-          className="grid gap-4 rounded-2xl border border-line bg-ink p-4 shadow-[0_0_60px_-20px_#ff5722] sm:grid-cols-2 sm:p-5 lg:grid-cols-[1fr_1fr_1fr_auto] lg:items-end"
+          className="grid gap-4 rounded-2xl border border-line bg-ink p-4 shadow-[0_0_60px_-20px_#ff5321] sm:grid-cols-2 sm:p-5 lg:grid-cols-[1fr_1fr_1fr_auto] lg:items-end"
         >
           <label className="block">
             <span className="mb-1.5 block text-xs font-semibold text-mute">Дүүрэг</span>
