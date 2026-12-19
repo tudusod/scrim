@@ -11,7 +11,7 @@ export function DistrictGrid({ districts }: { districts: District[] }) {
       <ul className="mt-10 grid grid-cols-2 gap-4 lg:grid-cols-3">
         {districts.map((d) => (
           <li key={d.id}>
-            <Link href={{ pathname: "/matches", query: { district: d.id } }} className="group flex h-full flex-col justify-between gap-8 rounded-2xl border border-line bg-ink p-5 transition hover:border-flame hover:shadow-[0_0_40px_-12px_#ff5321] sm:p-6">
+            <Link href={{ pathname: "/matches", query: { district: d.id } }} className="group flex h-full flex-col justify-between gap-8 rounded-2xl border border-line bg-ink p-5 transition hover:border-flame hover:shadow-[0_0_40px_-12px_#F54F1B] sm:p-6">
               <div className="flex items-start justify-between">
                 <span className="grid h-10 w-10 place-items-center rounded-xl bg-flame/15 text-flame"><MapPin size={20} /></span>
                 <ArrowUpRight size={20} className="text-mute transition group-hover:text-flame" />
