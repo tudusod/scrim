@@ -51,7 +51,7 @@ function CourtLines() {
 export function Hero() {
     return (
         <section className="mx-auto flex min-h-[65vh] max-w-7xl items-center px-4 py-8 sm:px-6 sm:py-12">
-            <div className="relative isolate w-full overflow-hidden rounded-3xl border border-line bg-ink bg-[radial-gradient(ellipse_at_bottom_right,rgba(255,87,34,0.14),transparent_65%)]">
+            <div className="relative isolate w-full overflow-hidden rounded-3xl border border-line bg-ink bg-[radial-gradient(ellipse_at_bottom_right,rgba(245,79,27,0.18),transparent_65%)] shadow-[0_24px_80px_-40px_rgba(0,0,0,0.8)]">
                 <CourtLines />
                 <div className="relative px-6 py-14 sm:px-10 sm:py-20 lg:px-16 lg:py-24">
                     <h1 className="max-w-[15ch] font-display text-4xl font-extrabold leading-[1.1] tracking-tight sm:text-5xl lg:text-6xl">
