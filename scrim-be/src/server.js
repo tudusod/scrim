@@ -20,9 +20,6 @@ app.get("/api/health", (req, res) => {
 });
 
 
-const connectDB =async() => { 
-await "mongodb+srv://scrimmage1212_db_user:<bkuC9WKvxHwN#4e>@ryv1.jdofnpx.mongodb.net/?appName=Ryv1"
-}
 await connectDB();
 
 if (!process.env.VERCEL) {

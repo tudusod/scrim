@@ -2,7 +2,13 @@ import { cookies } from "next/headers";
 import { cache } from "react";
 
 export const sessionCookie = "scrim_session";
-export const apiBase = `${process.env.AUTH_API_URL || "http://localhost:5000"}/api`;
+// Keep both names supported: local development uses NEXT_PUBLIC_API_URL,
+// while a server deployment can provide the private AUTH_API_URL value.
+const backendUrl =
+    process.env.AUTH_API_URL ||
+    process.env.NEXT_PUBLIC_API_URL ||
+    "http://localhost:5000";
+export const apiBase = `${backendUrl.replace(/\/$/, "")}/api`;
 export const authApi = `${apiBase}/auth`;
 
 type CurrentUser = {
